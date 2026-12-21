@@ -30,6 +30,7 @@ from care.emr.resources.user.spec import (
 from care.emr.utils.reset_password import send_password_reset_email
 from care.security.authorization import AuthorizationController
 from care.security.models import RoleModel
+from care.tenancy.utils import scope_users
 from care.users.locks import lock_user_auth
 from care.users.models import User
 from care.utils.file_uploads.cover_image import delete_cover_image, upload_cover_image
@@ -109,7 +110,7 @@ class UserViewSet(EMRModelViewSet):
     search_fields = ["first_name", "last_name", "username"]
 
     def get_queryset(self):
-        return super().get_queryset().filter(deleted=False)
+        return scope_users(super().get_queryset().filter(deleted=False), self.request)
 
     def update(self, request, *args, **kwargs):
         instance = self.get_object()

@@ -10,4 +10,5 @@ images:
   - asia-southeast1-docker.pkg.dev/$PROJECT_ID/care/care-demo
 options:
   machineType: E2_HIGHCPU_8
+  env: ["DOCKER_BUILDKIT=1"]  # prod.Dockerfile needs BuildKit (legacy builder drops APP_HOME in later stages)
 timeout: 3600s

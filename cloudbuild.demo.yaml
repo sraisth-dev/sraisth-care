@@ -1,0 +1,13 @@
+# Demo image build: upstream production image, then the demo layer (docker/demo.Dockerfile).
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "docker/prod.Dockerfile", "-t", "care-prod", "."]
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "docker/demo.Dockerfile", "--build-arg", "BASE_IMAGE=care-prod",
+           "-t", "asia-southeast1-docker.pkg.dev/$PROJECT_ID/care/care-demo:$SHORT_SHA", "-t",
+           "asia-southeast1-docker.pkg.dev/$PROJECT_ID/care/care-demo:latest", "."]
+images:
+  - asia-southeast1-docker.pkg.dev/$PROJECT_ID/care/care-demo
+options:
+  machineType: E2_HIGHCPU_8
+timeout: 3600s

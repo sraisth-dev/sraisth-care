@@ -1,0 +1,55 @@
+# Dev pipeline (sraisth/demo → https://health-dev.sraisth.com API): tests, image, migrations, deploy, smoke test.
+# GCP login is keyless (Workload Identity Federation): only this repo's sraisth/demo ref may use the
+# github-deploy service account. Fictional data only (sraisth ADR 0002, 0010, 0011).
+name: Deploy dev
+
+on:
+  push:
+    branches: [sraisth/demo]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false # never interrupt a migration
+
+env:
+  PROJECT: sraisth-health-demo
+  REGION: asia-southeast1
+  IMAGE: asia-southeast1-docker.pkg.dev/sraisth-health-demo/care/care-demo
+
+jobs:
+  test:
+    name: Test
+    uses: ./.github/workflows/reusable-test.yml
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  deploy:
+    name: Build, migrate, deploy
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/891162226607/locations/global/workloadIdentityPools/github/providers/sraisth-dev
+          service_account: github-deploy@sraisth-health-demo.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Build image
+        run: |
+          echo "TAG=${GITHUB_SHA::9}" >> "$GITHUB_ENV"
+          gcloud builds submit --project "$PROJECT" --region "$REGION" --config cloudbuild.demo.yaml \
+            --substitutions "SHORT_SHA=${GITHUB_SHA::9}" --suppress-logs .
+      - name: Migrate (Cloud Run job, same image and secrets)
+        run: |
+          gcloud run jobs update care-dev-migrate --project "$PROJECT" --region "$REGION" --image "$IMAGE:$TAG" -q
+          gcloud run jobs execute care-dev-migrate --project "$PROJECT" --region "$REGION" --wait -q
+      - name: Deploy API
+        run: gcloud run deploy care-dev --project "$PROJECT" --region "$REGION" --image "$IMAGE:$TAG" -q
+      - name: Smoke test
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://health-dev.sraisth.com/api/v1/getallfacilities/)
+          echo "getallfacilities: $code"; test "$code" = 200

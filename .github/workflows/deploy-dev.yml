@@ -41,8 +41,13 @@ jobs:
       - name: Build image
         run: |
           echo "TAG=${GITHUB_SHA::9}" >> "$GITHUB_ENV"
-          gcloud builds submit --project "$PROJECT" --region "$REGION" --config cloudbuild.demo.yaml \
-            --substitutions "SHORT_SHA=${GITHUB_SHA::9}" --suppress-logs .
+          # --async + poll: a synchronous submit exits with an empty error without log-viewer rights
+          id=$(gcloud builds submit --project "$PROJECT" --region "$REGION" --config cloudbuild.demo.yaml \
+            --substitutions "SHORT_SHA=${GITHUB_SHA::9}" --async --format='value(id)' .)
+          echo "build $id"
+          while s=$(gcloud builds describe "$id" --project "$PROJECT" --region "$REGION" --format='value(status)'); \
+            [ "$s" = QUEUED ] || [ "$s" = WORKING ]; do sleep 20; done
+          echo "build $s"; test "$s" = SUCCESS
       - name: Migrate (Cloud Run job, same image and secrets)
         run: |
           gcloud run jobs update care-dev-migrate --project "$PROJECT" --region "$REGION" --image "$IMAGE:$TAG" -q

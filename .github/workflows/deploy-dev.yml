@@ -52,6 +52,10 @@ jobs:
         run: |
           gcloud run jobs update care-dev-migrate --project "$PROJECT" --region "$REGION" --image "$IMAGE:$TAG" -q
           gcloud run jobs execute care-dev-migrate --project "$PROJECT" --region "$REGION" --wait -q
+      - name: Seed the Sraisth demo clinic (no-op once it exists)
+        run: |
+          gcloud run jobs update care-dev-seed --project "$PROJECT" --region "$REGION" --image "$IMAGE:$TAG" -q
+          gcloud run jobs execute care-dev-seed --project "$PROJECT" --region "$REGION" --wait -q
       - name: Deploy API
         run: gcloud run deploy care-dev --project "$PROJECT" --region "$REGION" --image "$IMAGE:$TAG" -q
       - name: Smoke test

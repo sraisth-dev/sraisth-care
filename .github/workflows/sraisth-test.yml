@@ -1,10 +1,11 @@
 # Sraisth fork: run the full upstream suite (includes care/tenancy tests, which switch TENANT_MODE per class)
 # on every push to our branches. Upstream's own workflows only run on pull_request/merge_group.
+# sraisth/demo has its own pipeline (deploy-dev.yml, tests included).
 name: Sraisth tests
 
 on:
   push:
-    branches: ["sraisth/**"]
+    branches: ["sraisth/**", "!sraisth/demo"]
   workflow_dispatch:
 
 concurrency:
@@ -17,3 +18,29 @@ jobs:
     uses: ./.github/workflows/reusable-test.yml
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }} # unset in the fork; the upload step does not fail the job
+
+  # Green tenancy goes to dev: merge into sraisth/demo, then start its deploy. A push made with GITHUB_TOKEN
+  # triggers no workflow, so the deploy is dispatched explicitly.
+  promote:
+    name: Merge into sraisth/demo and deploy dev
+    if: github.ref == 'refs/heads/sraisth/tenancy'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: sraisth/demo
+          fetch-depth: 0
+      - name: Merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --no-edit origin/sraisth/tenancy -m "Merge sraisth/tenancy into sraisth/demo (CI, ${GITHUB_SHA::9})"
+          git push origin sraisth/demo
+      - name: Deploy dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-dev.yml --ref sraisth/demo

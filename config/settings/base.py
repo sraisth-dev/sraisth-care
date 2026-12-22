@@ -237,6 +237,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "maintenance_mode.middleware.MaintenanceModeMiddleware",
     "care.audit_log.middleware.AuditLogMiddleware",
+    "care.tenancy.task_context.TenantContextMiddleware",  # sraisth tenancy: request -> task tenant
 ]
 
 # add RequestTimeLoggingMiddleware based on the environment variable

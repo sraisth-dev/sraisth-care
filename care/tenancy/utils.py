@@ -2,6 +2,7 @@
 
 from django.conf import settings
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from rest_framework.exceptions import PermissionDenied, Throttled
 from rest_framework.throttling import UserRateThrottle
@@ -9,6 +10,7 @@ from rest_framework.throttling import UserRateThrottle
 from care.tenancy.models import Tenant, TenantFacility, TenantPatient
 
 TENANT_HEADER = "HTTP_X_TENANT"
+FACILITY_HEADER = "HTTP_X_FACILITY"  # the web app sends the facility it is showing (M5)
 
 
 def tenant_mode() -> bool:
@@ -26,18 +28,32 @@ def user_tenant_ids(user) -> set[int]:
 
 
 def active_tenant_id(request) -> int | None:
-    """X-Tenant (a tenant external_id) if it is one of the user's tenants, else the user's only tenant.
+    """The tenant chosen by X-Tenant (tenant external_id) or X-Facility (facility external_id), if it is one of the
+    user's tenants; without either header, the user's only tenant.
 
-    None means "no tenant": callers must return nothing (fail closed), never everything.
+    None means "no tenant": callers must return nothing (fail closed), never everything. A header can only pick
+    among the user's own tenants.
     """
     ids = user_tenant_ids(request.user)
     wanted = request.META.get(TENANT_HEADER)
-    if wanted:
-        return (
-            Tenant.objects.filter(external_id=wanted, id__in=ids)
-            .values_list("id", flat=True)
-            .first()
-        )
+    facility = request.META.get(FACILITY_HEADER)
+    try:
+        if wanted:
+            return (
+                Tenant.objects.filter(external_id=wanted, id__in=ids)
+                .values_list("id", flat=True)
+                .first()
+            )
+        if facility:
+            return (
+                TenantFacility.objects.filter(
+                    facility__external_id=facility, tenant_id__in=ids
+                )
+                .values_list("tenant_id", flat=True)
+                .first()
+            )
+    except ValidationError:  # not a UUID
+        return None
     return next(iter(ids)) if len(ids) == 1 else None
 
 

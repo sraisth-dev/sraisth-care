@@ -158,6 +158,40 @@ class TenantModeOnTests(TwoClinics):
         )
         self.assertEqual(self.names(chosen), {self.patient_a.name})
 
+    def test_x_facility_picks_that_facilitys_clinic(self):
+        both = self.create_user()
+        role = self.create_role_with_permissions([])
+        for facility in (self.facility_a, self.facility_b):
+            self.attach_role_facility_organization_user(
+                self.create_facility_organization(facility), both, role
+            )
+        self.client.force_authenticate(both)
+        for facility, patient in (
+            (self.facility_a, self.patient_a),
+            (self.facility_b, self.patient_b),
+        ):
+            response = self.client.post(
+                SEARCH,
+                {"phone_number": PHONE},
+                format="json",
+                HTTP_X_FACILITY=str(facility.external_id),
+            )
+            self.assertEqual(self.names(response), {patient.name})
+        garbage = self.client.post(
+            SEARCH, {"phone_number": PHONE}, format="json", HTTP_X_FACILITY="not-a-uuid"
+        )
+        self.assertEqual(garbage.json()["results"], [])
+
+    def test_foreign_x_facility_header_ignored(self):
+        self.client.force_authenticate(self.user_b)
+        response = self.client.post(
+            SEARCH,
+            {"phone_number": PHONE},
+            format="json",
+            HTTP_X_FACILITY=str(self.facility_a.external_id),
+        )
+        self.assertEqual(response.json()["results"], [])
+
     def test_foreign_x_tenant_header_ignored(self):
         self.client.force_authenticate(self.user_b)
         tenant_a = self.facility_a.tenant_link.tenant.external_id

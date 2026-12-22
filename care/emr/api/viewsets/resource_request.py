@@ -20,6 +20,7 @@ from care.emr.resources.resource_request.spec import (
     ResourceRequestListSpec,
     ResourceRequestRetrieveSpec,
 )
+from care.tenancy.utils import require_active_tenant, scope_by_facility
 from care.utils.shortcuts import get_object_or_404
 
 
@@ -92,7 +93,25 @@ class ResourceRequestViewSet(EMRModelViewSet):
         )
         if self.request.user.is_superuser:
             return queryset
+        queryset = scope_by_facility(queryset, self.request, "origin_facility__")
         return self.build_queryset(queryset, self.request.user)
+
+    def authorize_create(self, instance):
+        require_active_tenant(
+            self.request,
+            facilities=[
+                instance.origin_facility,
+                instance.approving_facility,
+                instance.assigned_facility,
+            ],
+            patients=[instance.related_patient],
+        )
+
+    def authorize_update(self, request_obj, model_instance):
+        require_active_tenant(
+            self.request,
+            facilities=[request_obj.approving_facility, request_obj.assigned_facility],
+        )
 
 
 class ResourceRequestCommentViewSet(

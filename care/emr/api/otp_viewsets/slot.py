@@ -18,6 +18,8 @@ from care.emr.resources.scheduling.slot.spec import (
     TokenBookingOTPReadSpec,
     TokenSlotBaseSpec,
 )
+from care.tenancy.models import TenantPatient
+from care.tenancy.utils import tenant_mode
 from care.utils.shortcuts import get_object_or_404
 from config.patient_otp_authentication import (
     JWTTokenPatientAuthentication,
@@ -65,9 +67,16 @@ class OTPSlotViewSet(EMRRetrieveMixin, EMRBaseViewSet):
             external_id=request_data.patient, phone_number=request.user.phone_number
         ).exists():
             raise ValidationError("Patient not allowed")
-        appointment = SlotViewSet.create_appointment_handler(
-            self.get_object(), request.data, None
-        )
+        slot = self.get_object()
+        if (
+            tenant_mode()
+            and not TenantPatient.objects.filter(
+                patient__external_id=request_data.patient,
+                tenant__facility_links__facility=slot.resource.facility,
+            ).exists()
+        ):
+            raise ValidationError("Patient not allowed")
+        appointment = SlotViewSet.create_appointment_handler(slot, request.data, None)
         return Response(TokenBookingOTPReadSpec.serialize(appointment).to_json())
 
     @extend_schema(

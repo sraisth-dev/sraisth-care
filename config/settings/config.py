@@ -298,6 +298,9 @@ INVOICE_FINAL_AMOUNT_ROUNDING_METHOD = env(
     "INVOICE_FINAL_AMOUNT_ROUNDING_METHOD", default="care.utils.rounding.RoundingHalfUp"
 )
 
+# Shared install: isolate tenants (sraisth docs/engineering/09-tenancy.md). Off = upstream behaviour.
+TENANT_MODE = env.bool("TENANT_MODE", default=False)
+
 PATIENT_GLOBAL_EDIT_ACCESS_ENABLED = env.bool(
     "PATIENT_GLOBAL_EDIT_ACCESS_ENABLED", default=False
 )

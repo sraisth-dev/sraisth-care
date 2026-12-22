@@ -1,0 +1,115 @@
+# Tenancy class of every API route (sraisth docs/engineering/09-tenancy.md §5). care/tenancy/tests/test_routes.py fails
+# when a route in config/api_router.py is missing here. Classes:
+#   tenant          rows belong to a facility or patient; scoped to the active tenant
+#   system+tenant   definitions: facility-less rows are shared, facility rows scoped
+#   global          no clinic or patient data
+#   auth            login, OTP, MFA
+#   patient-portal  OTP patient flows, scoped by the patient's phone (M4: per-clinic portal)
+#   pass-through    re-dispatches to other routes (batch_requests)
+# Routes under facility/{id}/ and patient/{id}/ are tenant by construction and covered by the generated test.
+
+"users": tenant
+"plug_config": global
+"files": tenant
+"meta_artifacts": tenant
+"otp": auth
+"otp/password_reset": auth
+"otp/patient": patient-portal
+"otp/slots": patient-portal
+"otp/diagnostic_report": patient-portal
+"otp/medication_prescription": patient-portal
+"batch_requests": pass-through
+"valueset": system+tenant
+"questionnaire": system+tenant
+"workspace": system+tenant
+"immunization/policy": system+tenant
+"form_submission": tenant
+"supply_delivery": tenant
+"supply_request": tenant
+"tag_config": system+tenant
+"questionnaire_response_template": tenant
+"observation_definition": system+tenant
+"product_knowledge": system+tenant
+"medication/dispense": tenant
+"patient_identifier_config": system+tenant
+"organization": global
+"govt/organization": global
+"role": global
+"permission": global
+"encounter": tenant
+"referral_availability": system+tenant
+"referral_availability_config": tenant
+"referral": tenant
+"referral_assigned": tenant
+"mfa/totp": auth
+"mfa": auth
+"resource": tenant
+"facility": tenant
+"getallfacilities": global
+"patient": tenant
+"resource_responses": tenant
+"resource_observation": tenant
+"action_configuration": system+tenant
+"template": system+tenant
+"template_reports": tenant
+"extensions": global
+"referral/{referral_external_id}/resources": tenant
+"referral/{referral_external_id}/notes": tenant
+"referral/{referral_external_id}/questionnaire_responses": tenant
+"organization/{organization_external_id}/users": global
+"resource/{resource_external_id}/comment": tenant
+"facility/{facility_external_id}/organizations": tenant
+"facility/{facility_external_id}/users": tenant
+"facility/{facility_external_id}/schedulable_users": tenant
+"facility/{facility_external_id}/schedule": tenant
+"facility/{facility_external_id}/token/queue": tenant
+"facility/{facility_external_id}/token/sub_queue": tenant
+"facility/{facility_external_id}/token/category": tenant
+"facility/{facility_external_id}/slots": tenant
+"facility/{facility_external_id}/appointments": tenant
+"facility/{facility_external_id}/schedule_exceptions": tenant
+"facility/{facility_external_id}/location": tenant
+"facility/{facility_external_id}/device": tenant
+"facility/{facility_external_id}/specimen_definition": tenant
+"facility/{facility_external_id}/healthcare_service": tenant
+"facility/{facility_external_id}/activity_definition": tenant
+"facility/{facility_external_id}/specimen": tenant
+"facility/{facility_external_id}/service_request": tenant
+"facility/{facility_external_id}/account": tenant
+"facility/{facility_external_id}/charge_item_definition": tenant
+"facility/{facility_external_id}/resource_category": tenant
+"facility/{facility_external_id}/charge_item": tenant
+"facility/{facility_external_id}/invoice": tenant
+"facility/{facility_external_id}/payment_reconciliation": tenant
+"facility/{facility_external_id}/product": tenant
+"facility/{facility_external_id}/medication_prescription": tenant
+"facility/{facility_external_id}/order/delivery": tenant
+"facility/{facility_external_id}/order/request": tenant
+"facility/{facility_external_id}/order/dispense": tenant
+"facility/{facility_external_id}/organizations/{facility_organizations_external_id}/users": tenant
+"facility/{facility_external_id}/token/queue/{token_queue_external_id}/token": tenant
+"facility/{facility_external_id}/schedule/{schedule_external_id}/availability": tenant
+"facility/{facility_external_id}/device/{device_external_id}/location_history": tenant
+"facility/{facility_external_id}/device/{device_external_id}/encounter_history": tenant
+"facility/{facility_external_id}/device/{device_external_id}/service_history": tenant
+"facility/{facility_external_id}/location/{location_external_id}/association": tenant
+"facility/{facility_external_id}/location/{location_external_id}/product": tenant
+"patient/{patient_external_id}/allergy_intolerance": tenant
+"patient/{patient_external_id}/symptom": tenant
+"patient/{patient_external_id}/diagnosis": tenant
+"patient/{patient_external_id}/procedure": tenant
+"patient/{patient_external_id}/diagnostic_report": tenant
+"patient/{patient_external_id}/consent": tenant
+"patient/{patient_external_id}/detected_issue": tenant
+"patient/{patient_external_id}/observation": tenant
+"patient/{patient_external_id}/questionnaire_response": tenant
+"patient/{patient_external_id}/medication/request": tenant
+"patient/{patient_external_id}/medication/prescription": tenant
+"patient/{patient_external_id}/medication/statement": tenant
+"patient/{patient_external_id}/medication/administration": tenant
+"patient/{patient_external_id}/immunization/recommendation": tenant
+"patient/{patient_external_id}/immunization/record": tenant
+"patient/{patient_external_id}/thread": tenant
+"patient/{patient_external_id}/detected_issue/{detected_issue_external_id}/resources": tenant
+"patient/{patient_external_id}/detected_issue/{detected_issue_external_id}/mitigations": tenant
+"patient/{patient_external_id}/thread/{thread_external_id}/note": tenant

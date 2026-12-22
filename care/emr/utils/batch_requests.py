@@ -7,7 +7,7 @@ from rest_framework.exceptions import ParseError
 
 logger = logging.getLogger(__name__)
 
-HEADERS_TO_INCLUDE = ["HTTP_USER_AGENT", "HTTP_AUTHORIZATION"]
+HEADERS_TO_INCLUDE = ["HTTP_USER_AGENT", "HTTP_AUTHORIZATION", "HTTP_X_TENANT"]
 DEFAULT_CONTENT_TYPE = "application/json"
 
 

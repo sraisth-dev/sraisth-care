@@ -21,6 +21,7 @@ from care.emr.resources.action.spec import (
     ActionConfigurationUpdateSpec,
     ActionConfigurationWriteSpec,
 )
+from care.tenancy.utils import scope_by_facility
 
 local_cache = {"contexts": {}, "instructions": {}, "fields": {}}
 
@@ -68,7 +69,11 @@ class ActionConfigurationViewSet(
         self.authorize_update(None, instance)
 
     def get_queryset(self):
-        return super().get_queryset()
+        qs = super().get_queryset()
+        # system rows (no facility) stay shared; facility rows only for the active tenant
+        return qs.filter(facility__isnull=True) | scope_by_facility(
+            qs.filter(facility__isnull=False), self.request, "facility__"
+        )
 
     @action(detail=False, methods=["GET"])
     def contexts(self, request, *args, **kwargs):

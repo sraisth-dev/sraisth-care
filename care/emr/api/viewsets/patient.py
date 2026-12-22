@@ -36,6 +36,16 @@ from care.emr.tagging.base import PatientFacilityTagManager, PatientInstanceTagM
 from care.facility.models.facility import Facility
 from care.security.authorization import AuthorizationController
 from care.security.models import RoleModel
+from care.tenancy.models import TenantPatient
+from care.tenancy.utils import (
+    PatientSearchRetrieveThrottle,
+    PatientSearchThrottle,
+    active_tenant_id,
+    check_phone_lockout,
+    record_phone_failure,
+    scope_patients,
+    tenant_mode,
+)
 from care.users.models import User
 from care.utils.lock import ObjectLocked
 from care.utils.shortcuts import get_object_or_404
@@ -96,11 +106,13 @@ class PatientViewSet(EMRModelViewSet):
             .get_queryset()
             .select_related("created_by", "updated_by", "geo_organization")
         )
+        qs = scope_patients(qs, self.request)
         if self.action != "list":
             if settings.PATIENT_GLOBAL_EDIT_ACCESS_ENABLED:
                 return qs.filter(external_id=self.kwargs.get("external_id"))
             patient = get_object_or_404(
-                Patient, external_id=self.kwargs.get("external_id")
+                scope_patients(Patient.objects.all(), self.request),
+                external_id=self.kwargs.get("external_id"),
             )
             if AuthorizationController.call(
                 "can_view_clinical_data", self.request.user, patient
@@ -119,6 +131,11 @@ class PatientViewSet(EMRModelViewSet):
 
     def perform_create(self, instance):
         identifiers = instance._identifiers  # noqa: SLF001
+        tenant_id = active_tenant_id(self.request) if tenant_mode() else None
+        if tenant_mode() and not tenant_id:
+            raise ValidationError(
+                "Select a clinic (X-Tenant) before registering a patient"
+            )
         lock = PatientCreateLock()
         try:
             lock.acquire()
@@ -129,6 +146,8 @@ class PatientViewSet(EMRModelViewSet):
         try:
             with transaction.atomic():
                 super().perform_create(instance)
+                if tenant_id:
+                    TenantPatient.objects.create(patient=instance, tenant_id=tenant_id)
                 for identifier in identifiers:
                     config = get_object_or_404(
                         PatientIdentifierConfig,
@@ -200,7 +219,7 @@ class PatientViewSet(EMRModelViewSet):
     @extend_schema(
         request=SearchRequestSpec,
     )
-    @action(detail=False, methods=["POST"])
+    @action(detail=False, methods=["POST"], throttle_classes=[PatientSearchThrottle])
     def search(self, request, *args, **kwargs):
         request_data = self.SearchRequestSpec(**request.data)
         max_page_size = 100
@@ -259,6 +278,7 @@ class PatientViewSet(EMRModelViewSet):
             ):
                 partial = True
 
+        queryset = scope_patients(queryset, request)
         queryset = queryset.order_by("-created_date")[:page_size]
         if partial:
             data = [PatientPartialSpec.serialize(obj).to_json() for obj in queryset]
@@ -274,10 +294,15 @@ class PatientViewSet(EMRModelViewSet):
     @extend_schema(
         request=SearchRetrieveRequestSpec, responses={200: PatientRetrieveSpec}
     )
-    @action(detail=False, methods=["POST"])
+    @action(
+        detail=False, methods=["POST"], throttle_classes=[PatientSearchRetrieveThrottle]
+    )
     def search_retrieve(self, request, *args, **kwargs):
         request_data = self.SearchRetrieveRequestSpec(**request.data)
-        queryset = Patient.objects.filter(phone_number=request_data.phone_number)
+        check_phone_lockout(request_data.phone_number)
+        queryset = scope_patients(
+            Patient.objects.filter(phone_number=request_data.phone_number), request
+        )
         queryset = queryset.filter(year_of_birth=request_data.year_of_birth)
         for patient in queryset:
             if str(patient.external_id)[:5] == request_data.partial_id:
@@ -287,6 +312,7 @@ class PatientViewSet(EMRModelViewSet):
                         patient, self.request.user, **context
                     ).to_json()
                 )
+        record_phone_failure(request_data.phone_number)
         raise PermissionDenied("No valid patients found")
 
     @action(detail=True, methods=["GET"])

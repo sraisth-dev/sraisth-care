@@ -1,0 +1,19 @@
+# Sraisth fork: run the full upstream suite (includes care/tenancy tests, which switch TENANT_MODE per class)
+# on every push to our branches. Upstream's own workflows only run on pull_request/merge_group.
+name: Sraisth tests
+
+on:
+  push:
+    branches: ["sraisth/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test
+    uses: ./.github/workflows/reusable-test.yml
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }} # unset in the fork; the upload step does not fail the job

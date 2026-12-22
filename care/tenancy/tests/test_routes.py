@@ -80,7 +80,7 @@ class CrossClinic(TwoClinics):
             created = self.client.post(
                 "/api/v1/encounter/", self.encounter_body(), format="json"
             )
-        assert created.status_code == 200, created.content
+        self.assertEqual(created.status_code, OK, created.content)
 
     def encounter_body(self):
         return {

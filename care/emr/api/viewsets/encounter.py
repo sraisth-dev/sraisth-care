@@ -50,6 +50,7 @@ from care.emr.resources.tag.config_spec import TagResource
 from care.emr.tagging.filters import SingleFacilityTagFilter
 from care.facility.models import Facility
 from care.security.authorization import AuthorizationController
+from care.tenancy.utils import require_active_tenant
 from care.users.models import User
 from care.utils.filters.multiselect import MultiSelectFilter
 from care.utils.lock import ObjectLocked
@@ -234,6 +235,9 @@ class EncounterViewSet(
             "can_create_encounter_obj", self.request.user, facility
         ):
             raise PermissionDenied("You do not have permission to create encounter")
+        require_active_tenant(
+            self.request, facilities=[instance.facility], patients=[instance.patient]
+        )
 
     def get_queryset(self):
         qs = (

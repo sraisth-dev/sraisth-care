@@ -3,10 +3,10 @@
 from django.conf import settings
 from django.core.cache import cache
 from django.db.models import Q
-from rest_framework.exceptions import Throttled
+from rest_framework.exceptions import PermissionDenied, Throttled
 from rest_framework.throttling import UserRateThrottle
 
-from care.tenancy.models import Tenant
+from care.tenancy.models import Tenant, TenantFacility, TenantPatient
 
 TENANT_HEADER = "HTTP_X_TENANT"
 
@@ -60,6 +60,51 @@ def scope_users(qs, request):
         Q(facilityorganizationuser__organization__facility__tenant_link__tenant_id=tid)
         | Q(id=request.user.id)
     ).distinct()
+
+
+def scope_by_facility(qs, request, path=""):
+    """Rows whose facility (reached through `path`, e.g. "origin_facility__"; "" for Facility) is in the active tenant."""
+    if not tenant_mode() or request.user.is_superuser:
+        return qs
+    tid = active_tenant_id(request)
+    return qs.filter(**{f"{path}tenant_link__tenant_id": tid}) if tid else qs.none()
+
+
+def patient_in_user_tenants(user, patient) -> bool:
+    """For permission checks that have no request: the patient belongs to one of the user's tenants."""
+    if not tenant_mode() or user.is_superuser:
+        return True
+    return TenantPatient.objects.filter(
+        patient=patient, tenant_id__in=user_tenant_ids(user)
+    ).exists()
+
+
+def facility_in_user_tenants(user, facility_id) -> bool:
+    if not tenant_mode() or user.is_superuser:
+        return True
+    return TenantFacility.objects.filter(
+        facility_id=facility_id, tenant_id__in=user_tenant_ids(user)
+    ).exists()
+
+
+def require_active_tenant(request, *, facilities=(), patients=()):
+    """Tenant mode: every referenced facility and patient (external ids; None skipped) is in the active tenant."""
+    if not tenant_mode() or request.user.is_superuser:
+        return
+    facilities = {str(f) for f in facilities if f}
+    patients = {str(p) for p in patients if p}
+    tid = active_tenant_id(request)
+    if not tid or (
+        TenantFacility.objects.filter(
+            tenant_id=tid, facility__external_id__in=facilities
+        ).count()
+        != len(facilities)
+        or TenantPatient.objects.filter(
+            tenant_id=tid, patient__external_id__in=patients
+        ).count()
+        != len(patients)
+    ):
+        raise PermissionDenied("This record belongs to another clinic")
 
 
 class PatientSearchThrottle(UserRateThrottle):

@@ -10,10 +10,13 @@ from care.security.authorization.base import (
 )
 from care.security.models import RolePermission
 from care.security.permissions.patient import PatientPermissions
+from care.tenancy.utils import patient_in_user_tenants
 
 
 class PatientAccess(AuthorizationHandler):
     def find_roles_on_patient(self, user, patient):
+        if not patient_in_user_tenants(user, patient):
+            return set()  # sraisth tenancy: no role on another clinic's patient, whatever links exist
         role_ids = set()
         # Through Encounter
         encounters = (

@@ -7,6 +7,7 @@ from care.security.authorization.base import (
 )
 from care.security.authorization.patient import PatientAccess
 from care.security.permissions.referral import ReferralPermissions
+from care.tenancy.utils import facility_in_user_tenants, tenant_mode, user_tenant_ids
 
 
 class ReferralAccess(AuthorizationHandler):
@@ -93,7 +94,12 @@ class ReferralAccess(AuthorizationHandler):
     def can_submit_referral_availability(self, user, availability):
         if not user.is_authenticated or availability.status != "active":
             return False
-        return availability.is_public or self.check_referral_entity_permission(
+        public = availability.is_public and facility_in_user_tenants(
+            user,
+            availability.facility_id
+            or getattr(availability.internal_organization, "facility_id", None),
+        )
+        return public or self.check_referral_entity_permission(
             user,
             availability,
             ReferralPermissions.can_submit_referral_availability.name,
@@ -173,7 +179,13 @@ class ReferralAccess(AuthorizationHandler):
             readable = Q(facility_id__in=facility_ids)
         else:
             return qs.none()
-        return qs.filter(Q(is_public=True) | readable)
+        public = Q(is_public=True)
+        if tenant_mode():
+            tenants = user_tenant_ids(user)
+            public &= Q(facility__tenant_link__tenant_id__in=tenants) | Q(
+                internal_organization__facility__tenant_link__tenant_id__in=tenants
+            )
+        return qs.filter(public | readable)
 
 
 AuthorizationController.register_internal_controller(ReferralAccess)

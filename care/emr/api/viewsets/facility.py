@@ -26,6 +26,7 @@ from care.emr.resources.facility.spec import (
 from care.emr.resources.user.spec import PublicUserReadSpec, UserRetrieveSpec, UserSpec
 from care.facility.models import Facility
 from care.security.authorization import AuthorizationController
+from care.tenancy.utils import scope_by_facility, scope_users
 from care.users.models import User
 from care.utils.file_uploads.cover_image import delete_cover_image, upload_cover_image
 from care.utils.models.validators import (
@@ -93,13 +94,16 @@ class FacilityViewSet(EMRModelViewSet):
                 "organization_id", flat=True
             )
         )
-        return qs.filter(
-            Q(
-                id__in=FacilityOrganizationUser.objects.filter(
-                    user=self.request.user
-                ).values_list("organization__facility_id")
-            )
-            | Q(geo_organization_cache__overlap=organization_ids)
+        return scope_by_facility(
+            qs.filter(
+                Q(
+                    id__in=FacilityOrganizationUser.objects.filter(
+                        user=self.request.user
+                    ).values_list("organization__facility_id")
+                )
+                | Q(geo_organization_cache__overlap=organization_ids)
+            ),
+            self.request,
         )
 
     def authorize_create(self, instance):
@@ -212,10 +216,15 @@ class FacilityUsersViewSet(EMRModelReadOnlyViewSet):
     search_fields = ["first_name", "last_name", "username"]
 
     def get_queryset(self):
-        return User.objects.filter(
-            id__in=FacilityOrganizationUser.objects.filter(
-                organization__facility__external_id=self.kwargs["facility_external_id"]
-            ).values("user_id")
+        return scope_users(
+            User.objects.filter(
+                id__in=FacilityOrganizationUser.objects.filter(
+                    organization__facility__external_id=self.kwargs[
+                        "facility_external_id"
+                    ]
+                ).values("user_id")
+            ),
+            self.request,
         )
 
 

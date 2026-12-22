@@ -8,3 +8,5 @@ from .demo import *  # noqa: F403
 
 DEBUG = True
 IS_PRODUCTION = False
+# The fixture loader calls the API in-process (Django test client: plain http)
+SECURE_SSL_REDIRECT = False
